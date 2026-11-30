@@ -17,7 +17,8 @@
 dbutils.widgets.text("sql_host", "sql-fe-coexist-xxxxxx.database.windows.net", "Azure SQL host")
 dbutils.widgets.text("sql_db", "adventureworks", "Database")
 dbutils.widgets.text("sql_user", "demoadmin", "User")
-dbutils.widgets.text("sql_password", "", "Password (from azure/.env)")
+dbutils.widgets.text("sql_password", "", "Password (blank = use secret)")
+dbutils.widgets.text("secret_scope", "fe-azure-demo", "Secret scope (optional)")
 
 # COMMAND ----------
 
@@ -31,7 +32,12 @@ host = dbutils.widgets.get("sql_host").strip()
 db   = dbutils.widgets.get("sql_db").strip()
 user = dbutils.widgets.get("sql_user").strip()
 pwd  = dbutils.widgets.get("sql_password")
-assert pwd, "Paste SQL_PASSWORD from azure/.env into the widget"
+if not pwd:  # better practice: databricks secrets put-secret fe-azure-demo sql_password
+    try:
+        pwd = dbutils.secrets.get(dbutils.widgets.get("secret_scope"), "sql_password")
+    except Exception:
+        pass
+assert pwd, "Paste SQL_PASSWORD from azure/.env into the widget (or store it as secret <scope>/sql_password)"
 pwd_sql = pwd.replace("'", "\\'")
 
 spark.sql("DROP CATALOG IF EXISTS azure_sql_aw CASCADE")

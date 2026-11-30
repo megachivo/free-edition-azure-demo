@@ -60,6 +60,9 @@ print("\n" + ("✅ Azure SQL reachable → run notebook 01 (Federation), then Pa
               if sql_open else
               "❌ Azure SQL NOT reachable from Free Edition → skip 01; run push_to_databricks.py in Azure Cloud Shell (Pattern 2)."))
 
+import json
+dbutils.notebook.exit(json.dumps({"sql_open": sql_open, "checks": [dict(zip(["check","target","status","detail","ms"], r)) for r in rows]}))
+
 # COMMAND ----------
 
 # MAGIC %md
