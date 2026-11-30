@@ -120,7 +120,8 @@ and Azure stays the system of record."
 | Symptom | Fix |
 |---|---|
 | 00 shows `DNS FAIL` for SQL | Wrong host in the widget. Use `SQL_HOST` from `.env` (`*.database.windows.net`) |
-| 01: `Client with IP address 'x' is not allowed` | Expected in `ip-only` mode. Run `./allow_ip.sh x` in Cloud Shell, wait ~1 min, and re-run cell 1. Tip: do this during the dry run. If the IP changes on demo day, use `./allow_ip.sh x --24` |
+| 01: `Client with IP address 'x' is not allowed` | Expected in `ip-only` mode. Run `./allow_ip.sh x --24` in Cloud Shell, wait ~1 min, and re-run cell 1. Do this during the dry run |
+| Federation works in notebooks but fails in the SQL editor / Genie (`FAILED_JDBC.CONNECTION`, no IP shown) | The warehouse uses another IP in the same range. Allow the /24: `./allow_ip.sh <notebook IP> --24` |
 | 01: timeout / `Connection refused` | Egress blocked in this workspace → switch to path **B** |
 | 01: login failed for `demoadmin` | Paste `SQL_PASSWORD` exactly (no quotes) |
 | Push script: `Missing .env` or `Set DATABRICKS_HOST` | Fill the `DATABRICKS_*` values in `azure/.env` |

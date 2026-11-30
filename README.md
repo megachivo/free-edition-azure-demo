@@ -92,7 +92,9 @@ docs/DEMO_SCRIPT.md           # minute-by-minute 40-min runbook + talk track + t
      The data is sample data only, with a generated strong password. Many company subscriptions **deny that by
      Azure Policy**, and the script just continues in `ip-only` mode. In that case, run notebook 01 once.
      The error *"Client with IP address 'x.x.x.x' is not allowed"* shows Free Edition's egress IP.
-     Then run `./allow_ip.sh x.x.x.x` (or `--24` for its /24) and re-run. Skip the open attempt
+     Then run `./allow_ip.sh x.x.x.x --24` and re-run. Use `--24`: serverless notebooks and the SQL warehouse
+     leave from **different IPs in the same /24**. With only the /32, notebook queries work but SQL editor, Genie
+     and dashboard queries on `azure_sql_aw` fail. Notebook 00 also prints the egress IP, so you can do this before 01. Skip the open attempt
      entirely with `OPEN_FIREWALL_FOR_FREE_EDITION=false`.
    * Org policies that require tags: every resource is tagged `owner=<your az login>` and
      `purpose=free-edition-coexistence-demo`. Override the owner with `OWNER=...`.

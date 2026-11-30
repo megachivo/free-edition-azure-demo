@@ -75,7 +75,7 @@ if [[ "$OPEN_FIREWALL_FOR_FREE_EDITION" == "true" ]]; then
     FIREWALL_MODE="open"
   else
     echo "    -> Denied (most likely an Azure Policy in your org). That's fine: after notebook 01 shows"
-    echo "       'Client with IP address x.x.x.x is not allowed', run ./allow_ip.sh x.x.x.x"
+    echo "       'Client with IP address x.x.x.x is not allowed', run ./allow_ip.sh x.x.x.x --24"
   fi
 fi
 

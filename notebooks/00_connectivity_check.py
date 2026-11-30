@@ -55,20 +55,29 @@ for name, host, port in checks:
 
 display(spark.createDataFrame(rows, "check string, target string, status string, detail string, ms int"))
 
+# Public egress IP of THIS serverless compute (allowlist it with azure/allow_ip.sh <ip> --24)
+egress_ip = None
+try:
+    import urllib.request
+    egress_ip = urllib.request.urlopen("https://api.ipify.org", timeout=6).read().decode().strip()
+    print(f"Egress IP of this notebook compute: {egress_ip}  ->  ./allow_ip.sh {egress_ip} --24")
+except Exception as e:
+    print(f"Could not detect egress IP ({type(e).__name__}); notebook 01's firewall error will show it.")
+
 sql_open = rows[0][2] == "OPEN"
 print("\n" + ("✅ Azure SQL reachable → run notebook 01 (Federation), then Patterns 2 & 3."
               if sql_open else
               "❌ Azure SQL NOT reachable from Free Edition → skip 01; run push_to_databricks.py in Azure Cloud Shell (Pattern 2)."))
 
 import json
-dbutils.notebook.exit(json.dumps({"sql_open": sql_open, "checks": [dict(zip(["check","target","status","detail","ms"], r)) for r in rows]}))
+dbutils.notebook.exit(json.dumps({"sql_open": sql_open, "egress_ip": egress_ip, "checks": [dict(zip(["check","target","status","detail","ms"], r)) for r in rows]}))
 
 # COMMAND ----------
 
 # MAGIC %md
 # MAGIC **Talk track:** an open TCP port proves there is a network path, not that a login will work.
 # MAGIC If 01 then fails with *"Client with IP address 'x.x.x.x' is not allowed to access the server"*,
-# MAGIC that error shows Free Edition's current egress IP. Run `./allow_ip.sh <that IP>` in Cloud Shell
+# MAGIC that error shows Free Edition's current egress IP (also printed above). Run `./allow_ip.sh <that IP> --24` in Cloud Shell
 # MAGIC and retry. Serverless egress IPs are not fixed, which is why `setup.sh` *tries* to open the demo SQL firewall
 # MAGIC (company Azure Policies often deny that). In **Azure Databricks** you would use an
 # MAGIC NCC (stable IPs or private endpoints) instead. That is one of the "graduate to Azure

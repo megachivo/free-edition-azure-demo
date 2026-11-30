@@ -2,7 +2,8 @@
 # Allow one IP (e.g. the Free Edition egress IP shown in the notebook 01 error
 # "Client with IP address 'x.x.x.x' is not allowed to access the server") on the demo SQL firewall.
 #   ./allow_ip.sh 3.12.34.56          # just that IP
-#   ./allow_ip.sh 3.12.34.56 --24     # its /24 (serverless egress IPs can rotate)
+#   ./allow_ip.sh 3.12.34.56 --24     # its /24 — RECOMMENDED: notebooks and the SQL warehouse
+#                                     # egress from different IPs in the same /24 (verified)
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
