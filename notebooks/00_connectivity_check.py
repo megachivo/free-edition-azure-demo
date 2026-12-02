@@ -11,8 +11,8 @@
 # MAGIC
 # MAGIC | Result | Path |
 # MAGIC |---|---|
-# MAGIC | ✅ TCP 1433 to Azure SQL open | **Pattern 1 — Query in place** (Lakehouse Federation, notebook 01) **+** Patterns 2 & 3 |
-# MAGIC | ❌ TCP 1433 blocked / timeout | Skip 01. **Pattern 2 — Azure pushes in** (`push_to_databricks.py`) + Pattern 3 |
+# MAGIC | ✅ TCP 1433 to Azure SQL open | **Pattern 1: query in place** (Lakehouse Federation, notebook 01) **+** Patterns 2 & 3 |
+# MAGIC | ❌ TCP 1433 blocked / timeout | Skip 01. **Pattern 2: Azure pushes in** (`push_to_databricks.py --with-orders`) + Pattern 3 |
 # MAGIC
 # MAGIC Patterns 2 and 3 are **inbound** calls to Databricks, so they work either way.
 
@@ -67,7 +67,7 @@ except Exception as e:
 sql_open = rows[0][2] == "OPEN"
 print("\n" + ("✅ Azure SQL reachable → run notebook 01 (Federation), then Patterns 2 & 3."
               if sql_open else
-              "❌ Azure SQL NOT reachable from Free Edition → skip 01; run push_to_databricks.py in Azure Cloud Shell (Pattern 2)."))
+              "❌ Azure SQL NOT reachable from Free Edition → skip 01; run push_to_databricks.py --with-orders in Azure Cloud Shell (Pattern 2)."))
 
 import json
 dbutils.notebook.exit(json.dumps({"sql_open": sql_open, "egress_ip": egress_ip, "checks": [dict(zip(["check","target","status","detail","ms"], r)) for r in rows]}))

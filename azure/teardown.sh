@@ -8,4 +8,4 @@ echo "About to DELETE resource group ${RG} (SQL server, database, storage accoun
 read -r -p "Type the resource group name to confirm: " ans
 [[ "$ans" == "$RG" ]] || { echo "Aborted."; exit 1; }
 az group delete -n "$RG" --yes --no-wait
-echo "Deletion started for ${RG}. Also drop the Databricks side with notebooks/99_cleanup.sql."
+echo "Deletion started for ${RG}. Also drop the Databricks side with notebooks/99_cleanup.py."
