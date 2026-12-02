@@ -27,22 +27,23 @@ from common import (ADLS_EVENTS_PREFIX, ADLS_USERS_PREFIX, CATALOG, SCHEMA, SQL_
 
 
 def ensure_uc_objects(w):
-    from databricks.sdk.errors import AlreadyExists, ResourceAlreadyExists
+    from databricks.sdk.errors import NotFound
     from databricks.sdk.service.catalog import VolumeType
 
-    for create, label in (
-        (lambda: w.schemas.create(name=SCHEMA, catalog_name=CATALOG,
-                                  comment="Free Edition <-> Azure coexistence demo (c360 retail churn)"),
-         f"schema {CATALOG}.{SCHEMA}"),
-        (lambda: w.volumes.create(catalog_name=CATALOG, schema_name=SCHEMA, name=VOLUME,
-                                  volume_type=VolumeType.MANAGED),
-         f"volume {VOLUME_PATH}"),
-    ):
-        try:
-            create()
-            print(f"  created {label}")
-        except (AlreadyExists, ResourceAlreadyExists):
-            print(f"  {label} already exists")
+    # get-then-create: "already exists" comes back as BadRequest, not AlreadyExists
+    try:
+        w.schemas.get(f"{CATALOG}.{SCHEMA}")
+        print(f"  schema {CATALOG}.{SCHEMA} already exists")
+    except NotFound:
+        w.schemas.create(name=SCHEMA, catalog_name=CATALOG,
+                         comment="Free Edition <-> Azure coexistence demo (c360 retail churn)")
+        print(f"  created schema {CATALOG}.{SCHEMA}")
+    try:
+        w.volumes.read(f"{CATALOG}.{SCHEMA}.{VOLUME}")
+        print(f"  volume {VOLUME_PATH} already exists")
+    except NotFound:
+        w.volumes.create(catalog_name=CATALOG, schema_name=SCHEMA, name=VOLUME, volume_type=VolumeType.MANAGED)
+        print(f"  created volume {VOLUME_PATH}")
 
 
 def pick(names, batch):

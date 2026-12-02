@@ -98,7 +98,7 @@ cols = ["user_id", "firstname", "lastname", "email", "country", "canal", "platfo
 
 # MAGIC %md ### 3 · Retention targets + AI-written offers (`ai_query`)
 # MAGIC The top 500 at-risk customers by spend get an offer tier. The top 20 also get a personal message written by
-# MAGIC an LLM (Foundation Model API). We cap it at 20 rows because each row is one LLM call.
+# MAGIC an LLM (Foundation Model API), **in the customer's own language** (FR / ES / EN). We cap it at 20 rows because each row is one LLM call.
 
 # COMMAND ----------
 
@@ -116,11 +116,13 @@ cols = ["user_id", "firstname", "lastname", "email", "country", "canal", "platfo
 # MAGIC ), messages AS (
 # MAGIC   SELECT user_id,
 # MAGIC          ai_query('databricks-meta-llama-3-3-70b-instruct',
-# MAGIC            concat('Write a warm, 2-sentence retention message (max 45 words, no subject line, no placeholders) for ',
-# MAGIC                   firstname, ', a ', offer_tier, ' customer from ', country, ' who placed ', order_count,
-# MAGIC                   ' orders for a total of $', total_amount, ' mostly via ', coalesce(canal, 'our website'),
-# MAGIC                   '. Offer a ', CASE offer_tier WHEN 'VIP' THEN '25%' WHEN 'GOLD' THEN '15%' ELSE '10%' END,
-# MAGIC                   ' discount on their next order.')) AS retention_message
+# MAGIC            concat('You write customer retention messages for an online retailer. Write the message in ',
+# MAGIC                   CASE country WHEN 'FR' THEN 'French' WHEN 'SPAIN' THEN 'Spanish' ELSE 'English' END,
+# MAGIC                   '. Start with "', CASE country WHEN 'FR' THEN 'Bonjour' WHEN 'SPAIN' THEN 'Hola' ELSE 'Hi' END,
+# MAGIC                   ' ', firstname, ',". Two warm sentences, max 45 words, no subject line, no placeholders. ',
+# MAGIC                   'Thank them for their ', order_count, ' orders and offer ',
+# MAGIC                   CASE offer_tier WHEN 'VIP' THEN '25%' WHEN 'GOLD' THEN '15%' ELSE '10%' END,
+# MAGIC                   ' off their next order as a ', offer_tier, ' member. Output only the message.')) AS retention_message
 # MAGIC   FROM targets WHERE rnk <= 20
 # MAGIC )
 # MAGIC SELECT t.user_id, t.firstname, t.lastname, t.country, t.canal, t.order_count, t.total_amount,
