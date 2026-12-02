@@ -1,26 +1,22 @@
-"""PATTERN 3 — Azure consumes results FROM Databricks (reverse ETL).
+"""PATTERN 3: Azure consumes results FROM Databricks (reverse ETL).
 
-Queries the gold table on the Free Edition SQL warehouse (Statement Execution
-API, inbound HTTPS) and writes it into Azure SQL as dbo.databricks_product_insights,
-so existing Azure apps / Power BI / Excel keep reading "their" SQL database.
+Reads workspace.c360_azure.retention_targets from the Free Edition SQL warehouse
+(Statement Execution API, inbound HTTPS) and writes it to Azure SQL dbo.retention_targets.
+The CRM / marketing apps and Power BI reports already connected to Azure SQL can then act on it.
 
 Usage: python3 consume_from_databricks.py
 """
 import time
 
-from common import CATALOG, SCHEMA, load_env, sql_connect, workspace
+from common import CATALOG, SCHEMA, insert_batched, load_env, sql_connect, workspace
 
-GOLD = f"{CATALOG}.{SCHEMA}.gold_product_insights"
+SOURCE = f"{CATALOG}.{SCHEMA}.retention_targets"
 COLUMNS = [
-    ("product_id", "INT"),
-    ("product_name", "NVARCHAR(100)"),
-    ("category", "NVARCHAR(100)"),
-    ("units_sold", "INT"),
-    ("revenue", "DECIMAL(18,2)"),
-    ("review_count", "INT"),
-    ("avg_rating", "DECIMAL(4,2)"),
-    ("pct_negative", "DECIMAL(5,2)"),
-    ("health", "NVARCHAR(20)"),
+    ("user_id", "NVARCHAR(36)"), ("firstname", "NVARCHAR(100)"), ("lastname", "NVARCHAR(100)"),
+    ("country", "NVARCHAR(20)"), ("canal", "NVARCHAR(20)"), ("order_count", "INT"),
+    ("total_amount", "DECIMAL(12,2)"), ("days_since_last_activity", "INT"),
+    ("churn_probability", "DECIMAL(6,4)"), ("offer_tier", "NVARCHAR(10)"),
+    ("retention_message", "NVARCHAR(MAX)"),
 ]
 
 
@@ -41,39 +37,32 @@ def main():
     w = workspace(env)
     wh = pick_warehouse(w, env)
     cols = ", ".join(c for c, _ in COLUMNS)
-    print(f"[1/2] Reading {GOLD} from Databricks")
-    resp = w.statement_execution.execute_statement(
-        warehouse_id=wh, statement=f"SELECT {cols} FROM {GOLD}", wait_timeout="50s"
-    )
+    print(f"[1/2] Reading {SOURCE} from Databricks")
+    resp = w.statement_execution.execute_statement(warehouse_id=wh, statement=f"SELECT {cols} FROM {SOURCE}",
+                                                   wait_timeout="50s")
     while resp.status.state in (StatementState.PENDING, StatementState.RUNNING):
         time.sleep(3)
         resp = w.statement_execution.get_statement(resp.statement_id)
     if resp.status.state != StatementState.SUCCEEDED:
         raise SystemExit(f"Query failed: {resp.status.error}")
-    rows = resp.result.data_array or []
+    rows = [tuple(r) for r in (resp.result.data_array or [])]
     print(f"  {len(rows)} rows")
 
-    print("[2/2] Writing to Azure SQL dbo.databricks_product_insights")
+    print("[2/2] Writing to Azure SQL dbo.retention_targets")
     conn = sql_connect(env)
     cur = conn.cursor()
-    ddl_cols = ", ".join(f"{c} {t}" for c, t in COLUMNS)
-    cur.execute(
-        "IF OBJECT_ID('dbo.databricks_product_insights') IS NULL "
-        f"CREATE TABLE dbo.databricks_product_insights ({ddl_cols}, loaded_at DATETIME2 DEFAULT SYSUTCDATETIME())"
-    )
-    cur.execute("TRUNCATE TABLE dbo.databricks_product_insights")
-    placeholders = ", ".join(["%s"] * len(COLUMNS))
-    cur.executemany(f"INSERT INTO dbo.databricks_product_insights ({cols}) VALUES ({placeholders})", rows)
+    ddl = ", ".join(f"{c} {t}" for c, t in COLUMNS)
+    cur.execute("IF OBJECT_ID('dbo.retention_targets') IS NOT NULL DROP TABLE dbo.retention_targets")
+    cur.execute(f"CREATE TABLE dbo.retention_targets ({ddl}, loaded_at DATETIME2 DEFAULT SYSUTCDATETIME())")
+    insert_batched(cur, "dbo.retention_targets", [c for c, _ in COLUMNS], rows)
     conn.commit()
-    cur.execute(
-        "SELECT TOP 5 product_name, category, revenue, pct_negative, health "
-        "FROM dbo.databricks_product_insights WHERE health = 'AT RISK' ORDER BY revenue DESC"
-    )
-    print("  Top AT RISK products now visible in Azure SQL:")
+    cur.execute("SELECT TOP 5 firstname, lastname, offer_tier, total_amount, LEFT(retention_message, 90) "
+                "FROM dbo.retention_targets WHERE retention_message IS NOT NULL ORDER BY total_amount DESC")
+    print("  Top retention targets now in Azure SQL:")
     for r in cur.fetchall():
-        print(f"    {r[0]:<35} {r[1]:<20} revenue={r[2]:>10}  neg={r[3]}%  {r[4]}")
+        print(f"    {r[0]} {r[1]:<14} {r[2]:<6} ${r[3]:>8}  \"{r[4]}...\"")
     conn.close()
-    print("Done. Open the Azure portal Query editor: SELECT * FROM dbo.databricks_product_insights")
+    print("Done. Azure portal Query editor: SELECT * FROM dbo.retention_targets ORDER BY total_amount DESC")
 
 
 if __name__ == "__main__":

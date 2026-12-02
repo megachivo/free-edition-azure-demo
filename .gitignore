@@ -2,3 +2,4 @@
 product_reviews.csv
 __pycache__/
 *.zip
+.cache/

@@ -3,10 +3,11 @@
 # Free Edition <-> Azure coexistence demo — Azure side setup
 #
 # Creates (in ONE resource group, so teardown is a single command):
-#   * Azure SQL logical server + database "adventureworks" (AdventureWorksLT sample)
-#     using the Azure SQL Database FREE offer (serverless, auto-pause on limit)
-#   * ADLS Gen2 storage account + container "landing" with product reviews CSV
+#   * Azure SQL logical server + database "retail_erp" (the retailer's ERP; empty until seeded)
+#     using the Azure SQL Database FREE offer (serverless, auto-pause), falling back to Basic
+#   * ADLS Gen2 storage account + container "landing" (CRM exports / app events land here)
 #   * A local .env file with every value the demo scripts need
+# Then run `python3 seed_c360.py` to load the dbdemos lakehouse-retail-c360 data into them.
 #
 # Run it in Azure Cloud Shell (Bash) or any shell with `az` logged in:
 #   ./setup.sh                       # defaults
@@ -32,7 +33,7 @@ OPEN_FIREWALL_FOR_FREE_EDITION="${OPEN_FIREWALL_FOR_FREE_EDITION:-true}"
 SUFFIX="${SUFFIX:-$(python3 -c 'import secrets,string;print("".join(secrets.choice(string.ascii_lowercase+string.digits) for _ in range(6)))')}"
 RG="rg-fe-coexist-${SUFFIX}"
 SQL_SERVER="sql-fe-coexist-${SUFFIX}"
-SQL_DB="adventureworks"
+SQL_DB="${SQL_DB:-retail_erp}"
 SQL_USER="demoadmin"
 SQL_PASSWORD="${SQL_PASSWORD:-Fe$(python3 -c 'import secrets,string;print("".join(secrets.choice(string.ascii_letters+string.digits) for _ in range(18)))')9!}"
 STORAGE="stfecoexist${SUFFIX}"
@@ -79,11 +80,11 @@ if [[ "$OPEN_FIREWALL_FOR_FREE_EDITION" == "true" ]]; then
   fi
 fi
 
-echo "==> [4/6] Database ${SQL_DB} (AdventureWorksLT sample)"
+echo "==> [4/6] Database ${SQL_DB}"
 DB_TIER="existing"
 create_basic_db() {
   az sql db create -g "$RG" -s "$SQL_SERVER" -n "$SQL_DB" \
-    --sample-name AdventureWorksLT --edition Basic \
+    --edition Basic \
     --backup-storage-redundancy Local --tags "${TAGS[@]}" -o none
   DB_TIER="Basic (~USD 5/month while it exists)"
 }
@@ -91,7 +92,6 @@ if az sql db show -g "$RG" -s "$SQL_SERVER" -n "$SQL_DB" -o none 2>/dev/null; th
   echo "    database already exists, skipping"
 elif [[ "$FREE_LIMIT" == "true" ]]; then
   if az sql db create -g "$RG" -s "$SQL_SERVER" -n "$SQL_DB" \
-       --sample-name AdventureWorksLT \
        --edition GeneralPurpose --compute-model Serverless --family Gen5 --capacity 2 \
        --use-free-limit --free-limit-exhaustion-behavior AutoPause \
        --backup-storage-redundancy Local --tags "${TAGS[@]}" -o none; then
@@ -114,9 +114,6 @@ az storage account create -g "$RG" -n "$STORAGE" -l "$LOCATION" \
 STORAGE_CONN="$(az storage account show-connection-string -g "$RG" -n "$STORAGE" --query connectionString -o tsv)"
 az storage container create -n "$CONTAINER" --connection-string "$STORAGE_CONN" -o none
 
-python3 "${HERE}/make_reviews.py" "${HERE}/product_reviews.csv"
-az storage blob upload --connection-string "$STORAGE_CONN" -c "$CONTAINER" \
-  -n reviews/product_reviews.csv -f "${HERE}/product_reviews.csv" --overwrite -o none
 
 echo "==> [6/6] Writing ${ENV_FILE}"
 # Keep Databricks values if .env already exists (re-runs must not wipe them)
@@ -152,10 +149,11 @@ cat <<EOF
    SQL host : ${SQL_SERVER}.database.windows.net   db: ${SQL_DB}
    SQL user : ${SQL_USER}
    SQL pass : (in ${ENV_FILE})
-   Storage  : ${STORAGE} / ${CONTAINER}/reviews/product_reviews.csv
+   Storage  : ${STORAGE} / ${CONTAINER}
    DB tier  : ${DB_TIER}
    Firewall : ${FIREWALL_MODE}  (ip-only => use ./allow_ip.sh <Free Edition IP> before notebook 01)
- Next: fill DATABRICKS_* in ${ENV_FILE}, then follow README step 3.
+ Next: pip install --user -r requirements.txt && python3 seed_c360.py   (~3 min)
+       then fill DATABRICKS_* in ${ENV_FILE} (README step 2).
  Teardown when done:  ./teardown.sh   (deletes ${RG})
 ============================================================
 EOF
