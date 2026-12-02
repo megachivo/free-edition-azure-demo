@@ -37,8 +37,11 @@ def main():
     w = workspace(env)
     wh = pick_warehouse(w, env)
     cols = ", ".join(c for c, _ in COLUMNS)
+    casts = {"order_count": "INT", "days_since_last_activity": "INT", "total_amount": "DECIMAL(12,2)",
+             "churn_probability": "DECIMAL(6,4)"}
+    select = ", ".join(f"CAST({c} AS {casts[c]}) AS {c}" if c in casts else c for c, _ in COLUMNS)
     print(f"[1/2] Reading {SOURCE} from Databricks")
-    resp = w.statement_execution.execute_statement(warehouse_id=wh, statement=f"SELECT {cols} FROM {SOURCE}",
+    resp = w.statement_execution.execute_statement(warehouse_id=wh, statement=f"SELECT {select} FROM {SOURCE}",
                                                    wait_timeout="50s")
     while resp.status.state in (StatementState.PENDING, StatementState.RUNNING):
         time.sleep(3)

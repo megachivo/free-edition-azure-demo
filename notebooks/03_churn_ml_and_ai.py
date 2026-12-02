@@ -33,7 +33,7 @@ NUM = ["age_group", "gender", "order_count", "total_amount", "total_item", "even
 
 pdf = spark.table(f"{CATALOG}.{SCHEMA}.churn_features").toPandas()
 pdf[CAT] = pdf[CAT].fillna("unknown").astype(str)
-pdf[NUM] = pdf[NUM].astype("float64")
+pdf[NUM] = pdf[NUM].astype("float64")  # model input; integer copies are kept for output below
 print(f"{len(pdf):,} customers · churn rate {pdf['churn'].mean():.1%}")
 
 # COMMAND ----------
@@ -76,9 +76,15 @@ print(f"Registered {MODEL} v{version} as @prod")
 prod = mlflow.sklearn.load_model(f"models:/{MODEL}@prod")
 pdf["churn_probability"] = prod.predict_proba(pdf[CAT + NUM])[:, 1].round(4)
 pdf["churn_prediction"] = (pdf["churn_probability"] > 0.5).astype(int)
+for c in ["order_count", "days_since_last_activity"]:
+    pdf[c + "_out"] = pdf[c].round().astype("Int64")
+pdf["total_amount_out"] = pdf["total_amount"].round(2)
+out = pdf.drop(columns=["order_count", "days_since_last_activity", "total_amount"]).rename(
+    columns={"order_count_out": "order_count", "days_since_last_activity_out": "days_since_last_activity",
+             "total_amount_out": "total_amount"})
 cols = ["user_id", "firstname", "lastname", "email", "country", "canal", "platform", "order_count",
         "total_amount", "days_since_last_activity", "churn", "churn_probability", "churn_prediction"]
-(spark.createDataFrame(pdf[cols]).write.mode("overwrite").option("overwriteSchema", "true")
+(spark.createDataFrame(out[cols]).write.mode("overwrite").option("overwriteSchema", "true")
      .saveAsTable(f"{CATALOG}.{SCHEMA}.churn_predictions"))
 
 # COMMAND ----------
